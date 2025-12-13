@@ -10,6 +10,7 @@ from argparse import ArgumentParser
 parser = ArgumentParser()
 parser.add_argument("--step-size",  required=True, type=float, help="Number of femtoseconds per step.")
 parser.add_argument("--integrator", required=True, type=str, help="Which integrator to use (verlet or langevin)")
+parser.add_argument("--initial-xml", required=True, type=str, help="Which initial state file to use.")
 args = parser.parse_args()
 
 # -----
@@ -78,7 +79,7 @@ simulation = mm.app.Simulation(
     platform
 )
 
-simulation.loadState("eq.xml")
+simulation.loadState(args.initial_xml)
 simulation.reporters = []
 simulation.reporters.append(
     mm.app.StateDataReporter(
