@@ -7,15 +7,19 @@ import numpy as np
 
 from pathlib import Path
 from argparse import ArgumentParser
+from tqdm import tqdm
 
 parser = ArgumentParser()
 parser.add_argument("--step-size",  required=True, type=float, help="Number of femtoseconds per step.")
 args = parser.parse_args()
 
-# TODO: generalize this calculation
-MAX_TEMP_INDEX = 199
-MAX_TIME_STEP = 128
-MAX_INDEX = MAX_TEMP_INDEX - MAX_TIME_STEP
+## TODO: generalize this calculation
+#MAX_TEMP_INDEX = 199
+#MAX_TIME_STEP = 128
+#MAX_INDEX = MAX_TEMP_INDEX - MAX_TIME_STEP
+
+# NOTE: This is done to conserve computation for the purposes of the report
+MAX_INDEX = 20
 
 STEP_SIZE = args.step_size
 
@@ -28,19 +32,21 @@ molecule = PDBFile(str(file))
 
 data_path = parent / "outputs" / "ground_truth_annealing" / "data"
 out_path = parent / "outputs" / f"{STEP_SIZE}fs"
+out_path.mkdir(parents=False, exist_ok=True)
 
 force_field = ForceField("amber14/protein.ff14SB.xml",
                          "amber14/tip3p.xml",
                          "implicit/gbn2.xml")
 
-for p in data_path.iterdir():
+for p in tqdm(data_path.iterdir()):
 
-    # ---------------------------------
-    # Prepare system for NVE production
-    # ---------------------------------
-    INITIAL_XML = str(data_path / p)
-    TEMPERATURE = float(str(p).split('_')[0].rstrip('K'))
-    START_STEP  = int(str(p).split('_')[1].lstrip('step'))
+    INITIAL_XML = str(p)
+    TEMPERATURE = float(str(p.name).split('_')[0].rstrip('K'))
+    START_STEP  = int(str(p.name).split('_')[1].lstrip('step'))
+
+    if START_STEP > MAX_INDEX:
+        continue
+
     SAVE_XML    = out_path / f"{TEMPERATURE}K_step{int(START_STEP + STEP_SIZE)}_{STEP_SIZE}fs.xml"
 
     # Define system
@@ -69,4 +75,4 @@ for p in data_path.iterdir():
 
     simulation.loadState(INITIAL_XML)
     simulation.step(1)
-    simulation.saveState(out_path / SAVE_XML)
+    simulation.saveState(str(out_path / SAVE_XML))
