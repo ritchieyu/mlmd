@@ -13,7 +13,6 @@ from argparse import ArgumentParser
 # --------------
 parser = ArgumentParser()
 parser.add_argument("--step-size",  required=True, type=float, help="Number of femtoseconds per step.")
-parser.add_argument("--integrator", required=True, type=str, help="Which integrator to use (verlet or langevin)")
 parser.add_argument("--initial-xml", required=True, type=str, help="Which initial state file to use.")
 
 parser.add_argument("--start-temp", required=True, type=int, help="Starting temperature.")
@@ -83,11 +82,7 @@ system = force_field.createSystem(
 )   
 
 # Define integrator
-if args.integrator == "verlet":
-    integrator = mm.VerletIntegrator(STEP_SIZE*unit.femtoseconds)
-elif args.integrator == "langevin":
-    integrator = mm.LangevinMiddleIntegrator(START_TEMP*unit.kelvin, 1/unit.picosecond, STEP_SIZE*unit.femtoseconds)  # heat bath temp, friction coeff, step size
-
+integrator = mm.LangevinMiddleIntegrator(START_TEMP*unit.kelvin, 1/unit.picosecond, STEP_SIZE*unit.femtoseconds)  # heat bath temp, friction coeff, step size
 integrator.setConstraintTolerance(1e-6)
 
 # Define platform
