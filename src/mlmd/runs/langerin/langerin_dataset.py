@@ -9,13 +9,13 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from argparse import ArgumentParser
 from tqdm import tqdm
-from torch_geometric import Dataset
+from torch_geometric.data import Dataset
 import os
 
 class LangerinDataset(Dataset):
     def __init__(self, root, transform=None):
         super().__init__(transform=transform)
-        self.paths = sorted(os.listdir(root))
+        self.paths = sorted([os.path.join(root, p) for p in os.listdir(root)])
 
     def len(self):
         return len(self.paths)
