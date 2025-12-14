@@ -19,8 +19,9 @@ parent = Path(__file__).parent.parent.parent
 ref_dir = Path(args.reference_dir)
 data_dir = Path(args.data_dir)
 
-STEP_SIZE = float(str(data_dir.name).rstrip("fs"))
+STEP_SIZE = int(float(str(data_dir.name).rstrip("fs")))
 output_dir = parent / "outputs" / f"{STEP_SIZE}fs_data"
+output_dir.mkdir(parents=False, exist_ok=True)
 
 # match time steps
 matches = dict()
@@ -33,7 +34,7 @@ for p in data_dir.iterdir():
                                         p)                                                                 # end state after large time step
 
 # compute and save difference .xml files
-for k, v in matches.items():
+for k, v in tqdm(matches.items()):
 
     tensors = []
     
@@ -52,4 +53,7 @@ for k, v in matches.items():
         positions = torch.tensor(positions, dtype=torch.float)
         tensors.append(positions)
 
-        
+    x = torch.cat((tensors[1], tensors[2]), dim=1)  # GNN input
+    y = tensors[2] - tensors[0]                     # GNN label
+
+    torch.save(dict(x=x, y=y), output_dir / f"{k[0]}K_step{k[1]}_{float(STEP_SIZE)}fs.pt")
