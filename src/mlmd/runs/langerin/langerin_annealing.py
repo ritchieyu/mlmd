@@ -19,6 +19,7 @@ parser.add_argument("--initial-xml", required=True, type=str, help="Which initia
 parser.add_argument("--start-temp", required=True, type=int, help="Starting temperature.")
 parser.add_argument("--end-temp", required=True, type=int, help="Ending temperature.")
 parser.add_argument("--temp-steps", required=True, type=int, help="Number of temperature adjustments.")
+parser.add_argument("--temp-save-last", required=True, type=int, help="Number of final frames at each temperature to save.")
 
 args = parser.parse_args()
 
@@ -33,10 +34,16 @@ force_field = ForceField("amber14/protein.ff14SB.xml",
                          "amber14/tip3p.xml",
                          "implicit/gbn2.xml")
 
+output_path = parent / "outputs" / "ground_truth_annealing"
+output_path.mkdir(parents=True, exist_ok=True)
+
+save_path = output_path / "data"
+save_path.mkdir(parents=False, exist_ok=True)
+
 # ---------------------
 # Production parameters
 # ---------------------
-TIME                = 10  # ns
+TIME                = 5  # ns (time of the full simulation)
 STEP_SIZE           = args.step_size   # fs
 STEPS               = int(int(1e6) * TIME / STEP_SIZE)
 
@@ -44,6 +51,7 @@ START_TEMP          = args.start_temp
 END_TEMP            = args.end_temp
 TEMP_STEPS          = args.temp_steps
 STEPS_PER_TEMP      = STEPS // (TEMP_STEPS + 1)
+TEMP_SAVE_LAST      = args.temp_save_last
 
 LOG_REPORT_INTERVAL = STEPS // 100   # want 100 saves
 DCD_REPORT_INTERVAL = STEPS // 1000  # want 1000 saves
@@ -51,11 +59,11 @@ DCD_REPORT_INTERVAL = STEPS // 1000  # want 1000 saves
 INITIAL_XML         = args.initial_xml
 
 if args.integrator == "verlet":
-    log_path = f"{STEP_SIZE}fs_verlet_simulation.log"
-    dcd_path = f"{STEP_SIZE}fs_verlet_trajectory.dcd"
+    log_path = str(output_path / f"{STEP_SIZE}fs_verlet_annealed_simulation.log")
+    dcd_path = str(output_path / f"{STEP_SIZE}fs_verlet_annealed_trajectory.dcd")
 elif args.integrator == "langevin":
-    log_path = f"{STEP_SIZE}fs_langevin_simulation.log"
-    dcd_path = f"{STEP_SIZE}fs_langevin_trajectory.dcd"
+    log_path = str(output_path / f"{STEP_SIZE}fs_langevin_annealed_simulation.log")
+    dcd_path = str(output_path / f"{STEP_SIZE}fs_langevin_annealed_trajectory.dcd")
 else:
     raise RuntimeError("Integrator not supported (choose verlet or langevin).")
 
@@ -133,9 +141,13 @@ def linear_annealing_schedule(start, end, steps):
     return np.array(schedule)
 
 temp_schedule = linear_annealing_schedule(END_TEMP, START_TEMP, TEMP_STEPS)
-np.savez(parent / "outputs" / "temp_schedule.npz", temp_schedule)
+np.savez(str(output_path / "annealing_schedule.npz"), temp_schedule)
 
 # Run annealing
 for temp in temp_schedule:
     integrator.setTemperature(temp)
-    simulation.step(STEPS_PER_TEMP)
+    simulation.step(STEPS_PER_TEMP - TEMP_SAVE_LAST)
+
+    for i in range(TEMP_SAVE_LAST):
+        simulation.step(1)
+        simulation.saveState(str(save_path / f"{temp}K_step{i}_{STEP_SIZE}fs.xml"))
