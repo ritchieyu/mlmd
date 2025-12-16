@@ -21,7 +21,10 @@ class LangerinDataset(Dataset):
         return len(self.paths)
     
     def get(self, idx):
-        data = torch.load(self.paths[idx])
+        path = self.paths[idx]
+        data = torch.load(path)
+        temp = int(float(os.path.basename(path).split("_")[0].rstrip("K")))
+        data["temp"] = temp
         return data
 
 
